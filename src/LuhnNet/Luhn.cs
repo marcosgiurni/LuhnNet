@@ -1,120 +1,213 @@
 ﻿using System;
-using System.Text;
+#if NET
+using Chars = System.ReadOnlySpan<char>;
+#else
+using Chars = System.String;
+#endif
 
 namespace LuhnNet
 {
     /// <summary>
-    /// Provides methods to perform Luhn algorithm validations.
+    /// Validates numbers and calculates check digits using the Luhn (mod 10) algorithm.
     /// </summary>
+    /// <remarks>
+    /// Input may contain ASCII digits (<c>0</c>-<c>9</c>) and spaces. Spaces are ignored wherever they appear.
+    /// Any other character, including tabs, hyphens and non-ASCII digits, is rejected.
+    /// </remarks>
     public static class Luhn
     {
-        private static readonly byte[] _doubledValues = new byte[] { 0, 2, 4, 6, 8, 1, 3, 5, 7, 9 };
-
         /// <summary>
-        /// Checks if a number is valid according to the Luhn algorithm.
+        /// Checks whether a number is valid according to the Luhn algorithm.
         /// </summary>
-        /// <param name="number">Number to be checked</param>
+        /// <param name="number">Number to be checked, including its check digit.</param>
+        /// <returns>
+        /// <see langword="true"/> if the number is valid; otherwise <see langword="false"/>.
+        /// A number made only of zeros is considered invalid.
+        /// </returns>
+        /// <exception cref="ArgumentNullException"><paramref name="number"/> is <see langword="null"/>.</exception>
+        /// <exception cref="ArgumentException"><paramref name="number"/> is empty or white space.</exception>
+        /// <exception cref="FormatException"><paramref name="number"/> contains an invalid character.</exception>
         public static bool IsValid(string number)
         {
-            if (string.IsNullOrWhiteSpace(number))
+            ThrowIfNull(number);
+
+            return IsValidCore(number);
+        }
+
+        /// <summary>
+        /// Calculates the check digit that, appended to the number, makes it valid according to the Luhn algorithm,
+        /// unless the number contains only zeros.
+        /// </summary>
+        /// <remarks>
+        /// For a number made only of zeros the check digit is 0, but the resulting number is still invalid,
+        /// because <see cref="IsValid(string)"/> rejects numbers made only of zeros.
+        /// </remarks>
+        /// <param name="number">Number without its check digit.</param>
+        /// <returns>The check digit, from 0 to 9.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="number"/> is <see langword="null"/>.</exception>
+        /// <exception cref="ArgumentException"><paramref name="number"/> is empty or white space.</exception>
+        /// <exception cref="FormatException"><paramref name="number"/> contains an invalid character.</exception>
+        public static byte CalculateCheckDigit(string number)
+        {
+            ThrowIfNull(number);
+
+            return CalculateCheckDigitCore(number);
+        }
+
+        /// <summary>
+        /// Tries to calculate the check digit of a number. This method does not throw.
+        /// </summary>
+        /// <remarks>
+        /// For a number made only of zeros the check digit is 0, but the resulting number is still invalid,
+        /// because <see cref="IsValid(string)"/> rejects numbers made only of zeros.
+        /// </remarks>
+        /// <param name="number">Number without its check digit.</param>
+        /// <param name="checkDigit">The check digit, or 0 when the method returns <see langword="false"/>.</param>
+        /// <returns>
+        /// <see langword="false"/> if <paramref name="number"/> is <see langword="null"/>, has no digits
+        /// or contains an invalid character; otherwise <see langword="true"/>.
+        /// </returns>
+        public static bool TryCalculateCheckDigit(string? number, out byte checkDigit)
+        {
+            if (number is null)
             {
-                throw new ArgumentNullException();
+                checkDigit = 0;
+                return false;
             }
 
-            var sum = Sum(number.RemoveSpaces());
+            return TryCalculateCheckDigitCore(number, out checkDigit);
+        }
+
+#if NET
+        /// <inheritdoc cref="IsValid(string)"/>
+        /// <exception cref="ArgumentException"><paramref name="number"/> is empty or white space.</exception>
+        /// <exception cref="FormatException"><paramref name="number"/> contains an invalid character.</exception>
+        public static bool IsValid(ReadOnlySpan<char> number) => IsValidCore(number);
+
+        /// <inheritdoc cref="CalculateCheckDigit(string)"/>
+        /// <exception cref="ArgumentException"><paramref name="number"/> is empty or white space.</exception>
+        /// <exception cref="FormatException"><paramref name="number"/> contains an invalid character.</exception>
+        public static byte CalculateCheckDigit(ReadOnlySpan<char> number) => CalculateCheckDigitCore(number);
+
+        /// <inheritdoc cref="TryCalculateCheckDigit(string, out byte)"/>
+        public static bool TryCalculateCheckDigit(ReadOnlySpan<char> number, out byte checkDigit) =>
+            TryCalculateCheckDigitCore(number, out checkDigit);
+#endif
+
+        private static bool IsValidCore(Chars number)
+        {
+            if (!TrySum(number, doubleNext: false, out var sum, out var invalidIndex))
+            {
+                throw CreateInputException(number, invalidIndex);
+            }
 
             return sum > 0 && sum % 10 == 0;
         }
 
-        /// <summary>
-        /// Checks if a number is valid according to the Luhn algorithm.
-        /// </summary>
-        /// <param name="number">Number to be checked</param>
-        [Obsolete]
-        public static bool IsValid(byte[] number)
+        private static byte CalculateCheckDigitCore(Chars number)
         {
-            if (number == null)
+            // The check digit will occupy the rightmost position, so the last payload digit is doubled.
+            if (!TrySum(number, doubleNext: true, out var sum, out var invalidIndex))
             {
-                throw new ArgumentNullException();
+                throw CreateInputException(number, invalidIndex);
             }
 
-            var stringNumber = new StringBuilder(); ;
+            return ToCheckDigit(sum);
+        }
 
-            foreach (var digit in number)
+        private static bool TryCalculateCheckDigitCore(Chars number, out byte checkDigit)
+        {
+            var success = TrySum(number, doubleNext: true, out var sum, out _);
+            checkDigit = success ? ToCheckDigit(sum) : (byte)0;
+
+            return success;
+        }
+
+        private static byte ToCheckDigit(long sum) => (byte)((10 - sum % 10) % 10);
+
+        /// <summary>
+        /// Computes the Luhn sum in a single right-to-left pass, without allocating.
+        /// </summary>
+        /// <returns>
+        /// <see langword="false"/> when the input has no digits (<paramref name="invalidIndex"/> is -1)
+        /// or has an invalid character (<paramref name="invalidIndex"/> is its position).
+        /// </returns>
+        private static bool TrySum(Chars number, bool doubleNext, out long sum, out int invalidIndex)
+        {
+            // A long, because an int overflows beyond about 238 million digits.
+            var total = 0L;
+            var hasDigit = false;
+
+            for (var i = number.Length - 1; i >= 0; i--)
             {
-                if (digit != 255)
+                var character = number[i];
+
+                if (character == ' ')
                 {
-                    stringNumber.Append(digit.ToString());
+                    continue;
+                }
+
+                // Characters below '0' wrap around to large values, so one comparison covers both bounds.
+                var digit = (uint)(character - '0');
+
+                if (digit > 9)
+                {
+                    sum = 0;
+                    invalidIndex = i;
+                    return false;
+                }
+
+                var value = (int)digit;
+
+                if (doubleNext)
+                {
+                    // Same as adding the two digits of value * 2.
+                    value = value > 4 ? value * 2 - 9 : value * 2;
+                }
+
+                total += value;
+                doubleNext = !doubleNext;
+                hasDigit = true;
+            }
+
+            sum = total;
+            invalidIndex = -1;
+            return hasDigit;
+        }
+
+        private static Exception CreateInputException(Chars number, int invalidIndex)
+        {
+            if (IsWhiteSpace(number))
+            {
+                return new ArgumentException("The number must contain at least one digit.", nameof(number));
+            }
+
+            return new FormatException($"Invalid character found at position {invalidIndex}.");
+        }
+
+        private static bool IsWhiteSpace(Chars number)
+        {
+            for (var i = 0; i < number.Length; i++)
+            {
+                if (!char.IsWhiteSpace(number[i]))
+                {
+                    return false;
                 }
             }
 
-            return IsValid(stringNumber.ToString());
+            return true;
         }
 
-        /// <summary>
-        /// Returns the check digit that will make the number valid according to the Luhn algorithm.
-        /// </summary>
-        /// <param name="number">Number to be checked</param>
-        public static byte CalculateCheckDigit(string number)
+        private static void ThrowIfNull(string number)
         {
-            if (string.IsNullOrWhiteSpace(number))
+#if NET
+            ArgumentNullException.ThrowIfNull(number);
+#else
+            if (number is null)
             {
-                throw new ArgumentNullException();
+                throw new ArgumentNullException(nameof(number));
             }
-
-            var sum = Sum((number + "0").RemoveSpaces());
-            var lastDigit = sum % 10;
-
-            return (byte)(lastDigit == 0 ? 0 : 10 - lastDigit);
-        }
-
-        /// <summary>
-        /// Returns the check digit that will make the number valid according to the Luhn algorithm.
-        /// </summary>
-        /// <param name="number">Number to be checked</param>
-        [Obsolete]
-        public static byte GetCheckDigit(byte[] number)
-        {
-            if (number == null)
-            {
-                throw new ArgumentNullException();
-            }
-
-            var stringNumber = new StringBuilder(); ;
-
-            foreach (var digit in number)
-            {
-                if (digit != 255)
-                {
-                    stringNumber.Append(digit.ToString());
-                }
-            }
-
-            return CalculateCheckDigit(stringNumber.ToString());
-        }
-
-        private static string RemoveSpaces(this string text)
-        {
-            return text.Replace(" ", "");
-        }
-
-        private static byte Sum(string number)
-        {
-            var length = number.Length;
-            byte sum = 0;
-            var shouldBeDoubled = true;
-
-            while (length > 0)
-            {
-                if (!byte.TryParse(number[--length].ToString(), out byte digit))
-                {
-                    throw new Exception($"Invalid character found at position {length}.");
-                }
-
-                sum += (shouldBeDoubled ^= true) ? _doubledValues[digit] : digit;
-            }
-
-            return sum;
+#endif
         }
     }
 }
