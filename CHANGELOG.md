@@ -2,6 +2,14 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows [Semantic Versioning](https://semver.org/).
 
+## [3.0.1] - 2026-12-16
+
+No code changes.
+
+### Changed
+- Package title, description and tags, so the package is found when searching for credit card validation and check digits.
+- README: added an API summary.
+
 ## [3.0.0] - 2026-12-16
 
 See the [migration guide](README.md#migrating-from-2x-to-30).

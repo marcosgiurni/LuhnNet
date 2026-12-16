@@ -8,6 +8,18 @@ Fast, allocation-free validation and check digit calculation for .NET using the 
 
 The Luhn algorithm is used by payment card numbers, IMEIs and many other identifiers to catch typing mistakes. It is a checksum, not a security feature: a valid number is not necessarily a real or active one.
 
+## API at a glance
+
+All methods are on the static class `LuhnNet.Luhn`.
+
+| Method | Purpose | Bad input |
+| --- | --- | --- |
+| `bool IsValid(string number)` | Checks a number that includes its check digit, such as a full credit card number or IMEI | Throws |
+| `byte CalculateCheckDigit(string number)` | Returns the check digit (0-9) to append to a number | Throws |
+| `bool TryCalculateCheckDigit(string? number, out byte checkDigit)` | Same as `CalculateCheckDigit`, returns `false` instead of throwing | Returns `false` |
+
+Each method also has a `ReadOnlySpan<char>` overload on .NET 10 or later.
+
 ## Installation
 
 ```shell

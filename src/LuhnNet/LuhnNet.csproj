@@ -12,15 +12,18 @@
 
   <PropertyGroup Label="Package">
     <PackageId>LuhnNet</PackageId>
-    <Version>3.0.0</Version>
+    <Version>3.0.1</Version>
+    <Title>LuhnNet - Luhn (mod 10) validation for credit card numbers and IMEI</Title>
     <Authors>Marcos Giurni</Authors>
-    <Description>Fast, allocation-free validation and check digit calculation using the Luhn (mod 10) algorithm.</Description>
-    <PackageTags>luhn;luhnnet;mod10;checksum;check-digit;credit-card;imei;validation</PackageTags>
+    <Copyright>Copyright (c) Marcos Giurni</Copyright>
+    <Description>Validate credit card numbers, IMEI and other identifiers, and calculate their check digit, with the Luhn (mod 10) algorithm. Fast, allocation-free and dependency-free. API: Luhn.IsValid, Luhn.CalculateCheckDigit and Luhn.TryCalculateCheckDigit, for string and ReadOnlySpan&lt;char&gt;. Targets netstandard2.0 and net10.0, AOT compatible.</Description>
+    <!-- NuGet search does not split hyphenated tags, so each term is also listed as single words. -->
+    <PackageTags>luhn;luhn-algorithm;luhnnet;mod10;mod-10;modulus10;checksum;check-digit;checkdigit;credit-card;creditcard;credit;card;card-number;payment-card;imei;validation;validator</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/marcosgiurni/LuhnNet</PackageProjectUrl>
     <RepositoryUrl>https://github.com/marcosgiurni/LuhnNet</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>Breaking changes: obsolete byte[] methods removed and exception types changed. Fixes wrong results for long numbers. See https://github.com/marcosgiurni/LuhnNet/blob/master/CHANGELOG.md</PackageReleaseNotes>
+    <PackageReleaseNotes>Package metadata only: better title, description and tags for search. No code changes. See https://github.com/marcosgiurni/LuhnNet/blob/master/CHANGELOG.md</PackageReleaseNotes>
   </PropertyGroup>
 
   <PropertyGroup Label="Build and symbols">
