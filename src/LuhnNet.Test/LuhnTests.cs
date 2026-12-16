@@ -1,36 +1,12 @@
-using NUnit.Framework;
+using System;
 using System.Linq;
+using NUnit.Framework;
 
 namespace LuhnNet.Test
 {
     [TestFixture]
-    public class Tests
+    public class LuhnTests
     {
-        [Test]
-        public void IsValid_NullString_ArgumentNullException()
-        {
-            string number = null;
-            Assert.That(() => Luhn.IsValid(number), Throws.ArgumentNullException);
-        }
-
-        [Test]
-        public void IsValid_EmptyString_ArgumentNullException()
-        {
-            Assert.That(() => Luhn.IsValid(""), Throws.ArgumentNullException);
-        }
-
-        [Test]
-        public void IsValid_WhiteSpaceString_ArgumentNullException()
-        {
-            Assert.That(() => Luhn.IsValid(" "), Throws.ArgumentNullException);
-        }
-
-        [Test]
-        public void IsValid_InvalidString_Exception()
-        {
-            Assert.That(() => Luhn.IsValid("abc"), Throws.Exception);
-        }
-
         [TestCase("5555 6666 7777 8884", true)]
         [TestCase("5555 6666 7777 8888", false)]
         [TestCase("4012001037141112", true)]
@@ -43,76 +19,13 @@ namespace LuhnNet.Test
         [TestCase("36490102462660", false)]
         [TestCase("6370950000000005", true)]
         [TestCase("6370950000000000", false)]
+        [TestCase("  1  8  ", true)]
         [TestCase("18", true)]
         [TestCase("0", false)]
-        public void IsValid_ValidNumber_TrueOrFalse(string number, bool expected)
+        [TestCase("00", false)]
+        public void IsValid_Number_ExpectedResult(string number, bool expected)
         {
-            var isValid = Luhn.IsValid(number);
-
-            Assert.That(isValid, Is.EqualTo(expected));
-        }
-
-        [Test]
-        public void IsValid_NullByteArray_ArgumentNullException()
-        {
-            byte[] number = null;
-            Assert.That(() => Luhn.IsValid(number), Throws.ArgumentNullException);
-        }
-
-        [Test]
-        public void IsValid_EmptyByteArray_ArgumentNullException()
-        {
-            byte[] number = new byte[0];
-
-            Assert.That(() => Luhn.IsValid(""), Throws.ArgumentNullException);
-        }
-
-        [TestCase("5555 6666 7777 8884", true)]
-        [TestCase("5555 6666 7777 8888", false)]
-        [TestCase("4012001037141112", true)]
-        [TestCase("4012001037141111", false)]
-        [TestCase("376449047333005", true)]
-        [TestCase("376449047333000", false)]
-        [TestCase("6362970000457013", true)]
-        [TestCase("6362970000457012", false)]
-        [TestCase("36490102462661", true)]
-        [TestCase("36490102462660", false)]
-        [TestCase("6370950000000005", true)]
-        [TestCase("6370950000000000", false)]
-        [TestCase("18", true)]
-        [TestCase("0", false)]
-        public void IsValid_ValidByteArray_TrueOrFalse(string number, bool expected)
-        {
-            var byteArray = Enumerable.ToArray(number.ToCharArray().Select(n => (byte)char.GetNumericValue(n)));
-
-            var isValid = Luhn.IsValid(byteArray);
-
-            Assert.That(isValid, Is.EqualTo(expected));
-        }
-
-        [Test]
-        public void CalculateCheckDigit_NullString_ArgumentNullException()
-        {
-            string number = null;
-            Assert.That(() => Luhn.CalculateCheckDigit(number), Throws.ArgumentNullException);
-        }
-
-        [Test]
-        public void CalculateCheckDigit_EmptyString_ArgumentNullException()
-        {
-            Assert.That(() => Luhn.CalculateCheckDigit(""), Throws.ArgumentNullException);
-        }
-
-        [Test]
-        public void CalculateCheckDigit_WhiteSpaceString_ArgumentNullException()
-        {
-            Assert.That(() => Luhn.CalculateCheckDigit(" "), Throws.ArgumentNullException);
-        }
-
-        [Test]
-        public void CalculateCheckDigit_InvalidString_Exception()
-        {
-            Assert.That(() => Luhn.CalculateCheckDigit("abc"), Throws.Exception);
+            Assert.That(Luhn.IsValid(number), Is.EqualTo(expected));
         }
 
         [TestCase("5555 6666 7777 888", 4)]
@@ -122,43 +35,173 @@ namespace LuhnNet.Test
         [TestCase("3649010246266", 1)]
         [TestCase("637095000000000", 5)]
         [TestCase("1", 8)]
-        public void CalulateCheckDigit_ValidNumber_CheckDigit(string number, byte expected)
+        [TestCase("0", 0)]
+        public void CalculateCheckDigit_Number_ExpectedDigit(string number, byte expected)
         {
-            var checkDigit = Luhn.CalculateCheckDigit(number);
+            Assert.That(Luhn.CalculateCheckDigit(number), Is.EqualTo(expected));
 
+            Assert.That(Luhn.TryCalculateCheckDigit(number, out var checkDigit), Is.True);
             Assert.That(checkDigit, Is.EqualTo(expected));
         }
 
         [Test]
-        public void GetCheckDigit_NullByteArray_ArgumentNullException()
+        public void NullNumber_ThrowsArgumentNullException()
         {
-            byte[] number = null;
-            Assert.That(() => Luhn.GetCheckDigit(number), Throws.ArgumentNullException);
+            string number = null!;
+
+            Assert.That(() => Luhn.IsValid(number),
+                Throws.ArgumentNullException.With.Property("ParamName").EqualTo("number"));
+            Assert.That(() => Luhn.CalculateCheckDigit(number),
+                Throws.ArgumentNullException.With.Property("ParamName").EqualTo("number"));
+        }
+
+        [TestCase("")]
+        [TestCase("   ")]
+        [TestCase("\t\r\n")]
+        public void BlankNumber_ThrowsArgumentException(string number)
+        {
+            Assert.That(() => Luhn.IsValid(number), Throws.TypeOf<ArgumentException>());
+            Assert.That(() => Luhn.CalculateCheckDigit(number), Throws.TypeOf<ArgumentException>());
+        }
+
+        [TestCase("abc", 2)]
+        [TestCase("12 3a 45", 4)]
+        [TestCase("1234-5678", 4)]
+        [TestCase("-18", 0)]
+        [TestCase("18\t", 2)]
+        [TestCase("1٠", 1)] // Arabic-Indic digit zero.
+        public void InvalidCharacter_ThrowsFormatExceptionWithOriginalPosition(string number, int position)
+        {
+            var message = $"Invalid character found at position {position}.";
+
+            Assert.That(() => Luhn.IsValid(number), Throws.TypeOf<FormatException>().With.Message.EqualTo(message));
+            Assert.That(() => Luhn.CalculateCheckDigit(number),
+                Throws.TypeOf<FormatException>().With.Message.EqualTo(message));
+        }
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("   ")]
+        [TestCase("12a")]
+        public void TryCalculateCheckDigit_InvalidInput_ReturnsFalse(string? number)
+        {
+            Assert.That(Luhn.TryCalculateCheckDigit(number, out var checkDigit), Is.False);
+            Assert.That(checkDigit, Is.Zero);
+        }
+
+        // 2.0.0 accumulated the sum in a byte, which silently overflowed on long numbers.
+        [TestCase(30)]
+        [TestCase(50)]
+        [TestCase(100)]
+        [TestCase(10_000)]
+        public void LongNumber_DoesNotOverflow(int length)
+        {
+            // Every 9 adds 9 to the sum, doubled or not, so the expected values are easy to derive.
+            var number = new string('9', length);
+            var expectedCheckDigit = (byte)((10 - (9 * length) % 10) % 10);
+
+            Assert.That(Luhn.CalculateCheckDigit(number), Is.EqualTo(expectedCheckDigit));
+            Assert.That(Luhn.IsValid(number), Is.EqualTo(length % 10 == 0));
         }
 
         [Test]
-        public void GetCheckDigit_EmptyByteArray_ArgumentNullException()
+        public void CalculatedCheckDigit_AlwaysProducesValidNumber()
         {
-            byte[] number = new byte[0];
+            var random = new Random(12345);
 
-            Assert.That(() => Luhn.GetCheckDigit(number), Throws.ArgumentNullException);
+            for (var i = 0; i < 10_000; i++)
+            {
+                // Starts with a non-zero digit because all-zero numbers are invalid by design.
+                var payload = "1" + RandomText(random, "0123456789 ", random.Next(0, 60));
+
+                var number = payload + Luhn.CalculateCheckDigit(payload);
+
+                Assert.That(Luhn.IsValid(number), Is.True, number);
+            }
         }
 
-
-        [TestCase("5555 6666 7777 888", 4)]
-        [TestCase("401200103714111", 2)]
-        [TestCase("37644904733300", 5)]
-        [TestCase("636297000045701", 3)]
-        [TestCase("3649010246266", 1)]
-        [TestCase("637095000000000", 5)]
-        [TestCase("1", 8)]
-        public void GetCheckDigit_ValidNumber_CheckDigit(string number, byte expected)
+        [Test]
+        public void UpTo28Digits_MatchesVersion2()
         {
-            var byteArray = Enumerable.ToArray(number.ToCharArray().Select(n => (byte)char.GetNumericValue(n)));
+            var random = new Random(12345);
 
-            var checkDigit = Luhn.GetCheckDigit(byteArray);
+            for (var i = 0; i < 20_000; i++)
+            {
+                // 2.0.0 is only correct up to 28 digits; CalculateCheckDigit appends one, hence 27.
+                var number = "1" + RandomText(random, "0123456789 ", random.Next(0, 27));
 
-            Assert.That(checkDigit, Is.EqualTo(expected));
+                Assert.That(Luhn.IsValid(number), Is.EqualTo(LegacyLuhn.IsValid(number)), number);
+                Assert.That(Luhn.CalculateCheckDigit(number),
+                    Is.EqualTo(LegacyLuhn.CalculateCheckDigit(number)), number);
+            }
+        }
+
+        [Test]
+        public void AcceptedCharacters_MatchVersion2()
+        {
+            var differences = Enumerable.Range(char.MinValue, char.MaxValue + 1)
+                .Select(code => "1" + (char)code + "8")
+                .Where(number => Accepts(Luhn.IsValid, number) != Accepts(LegacyLuhn.IsValid, number))
+                .Select(number => (int)number[1])
+                .ToArray();
+
+            Assert.That(differences, Is.Empty);
+        }
+
+#if NET
+        [Test]
+        public void SpanOverloads_MatchStringOverloads()
+        {
+            const string text = "id=5555 6666 7777 8884;";
+            var number = text.AsSpan(3, 19);
+
+            Assert.That(Luhn.IsValid(number), Is.True);
+            Assert.That(Luhn.CalculateCheckDigit(number[..^1]), Is.EqualTo(4));
+            Assert.That(Luhn.TryCalculateCheckDigit(number[..^1], out var checkDigit), Is.True);
+            Assert.That(checkDigit, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void SpanOverloads_InvalidInput_Throws()
+        {
+            Assert.That(() => Luhn.IsValid(ReadOnlySpan<char>.Empty), Throws.TypeOf<ArgumentException>());
+            Assert.That(() => Luhn.CalculateCheckDigit("1a".AsSpan()), Throws.TypeOf<FormatException>());
+            Assert.That(Luhn.TryCalculateCheckDigit(ReadOnlySpan<char>.Empty, out _), Is.False);
+        }
+
+        [Test]
+        public void ValidInput_DoesNotAllocate()
+        {
+            const string number = "5555 6666 7777 8884";
+            Luhn.IsValid(number);
+            Luhn.CalculateCheckDigit(number);
+
+            var before = GC.GetAllocatedBytesForCurrentThread();
+
+            for (var i = 0; i < 1_000; i++)
+            {
+                Luhn.IsValid(number);
+                Luhn.CalculateCheckDigit(number);
+            }
+
+            Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.Zero);
+        }
+#endif
+
+        private static string RandomText(Random random, string alphabet, int length) =>
+            new string(Enumerable.Range(0, length).Select(_ => alphabet[random.Next(alphabet.Length)]).ToArray());
+
+        private static bool Accepts(Func<string, bool> validate, string number)
+        {
+            try
+            {
+                validate(number);
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
     }
 }

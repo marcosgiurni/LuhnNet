@@ -1,0 +1,47 @@
+# Requires the NUGET_USER secret and a Trusted Publishing policy on nuget.org.
+name: Release
+
+on:
+  push:
+    tags: [ 'v*' ]
+
+jobs:
+  publish:
+    # Windows so that the .NET Framework tests also run before publishing.
+    runs-on: windows-latest
+
+    permissions:
+      contents: read
+      id-token: write # Required by NuGet Trusted Publishing.
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 10.0.x
+    - name: Check that the tag matches the package version
+      run: |
+        version=$(dotnet msbuild src/LuhnNet/LuhnNet.csproj -getProperty:Version)
+        if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+          echo "Tag $GITHUB_REF_NAME does not match package version $version."
+          exit 1
+        fi
+    - name: Test
+      run: dotnet test src --configuration Release
+    - name: Pack
+      run: dotnet pack src/LuhnNet --configuration Release --output artifacts
+    - name: NuGet login
+      id: login
+      uses: NuGet/login@v1
+      with:
+        user: ${{ secrets.NUGET_USER }}
+    - name: Publish
+      run: >
+        dotnet nuget push "artifacts/*.nupkg"
+        --api-key "${{ steps.login.outputs.NUGET_API_KEY }}"
+        --source https://api.nuget.org/v3/index.json
+        --skip-duplicate

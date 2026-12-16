@@ -1,9 +1,0 @@
-language: csharp
-solution: src/LuhnNet.sln
-mono: none
-dotnet: 3.1.201
-install:
- - dotnet restore src
-script:
- - dotnet build src
- - dotnet test src
