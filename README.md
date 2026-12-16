@@ -43,7 +43,7 @@ bool isValid = Luhn.IsValid(number);
 
 - Only the ASCII digits `0`-`9` and spaces are accepted. Spaces are ignored wherever they appear.
 - Remove other separators, such as hyphens, before calling the library.
-- A number made only of zeros (`"0"`, `"0000"`) is considered **invalid**, even though its sum is divisible by 10.
+- A number made only of zeros (`"0"`, `"0000"`) is considered **invalid**, even though its sum is divisible by 10. `CalculateCheckDigit` returns 0 for such numbers, but the resulting number is still invalid.
 
 | Input | `IsValid` / `CalculateCheckDigit` | `TryCalculateCheckDigit` |
 | --- | --- | --- |
@@ -68,12 +68,12 @@ Version 3.0 is about 10 times faster than 2.0 and does not allocate memory.
 
 | Method | Input | 2.0.0 | 3.0.0 | Allocated (2.0.0 → 3.0.0) |
 | --- | --- | ---: | ---: | ---: |
-| `IsValid` | 16 digits | 177 ns | 15 ns | 384 B → 0 B |
-| `IsValid` | 16 digits with spaces | 169 ns | 13 ns | 440 B → 0 B |
-| `IsValid` | 28 digits | 306 ns | 29 ns | 672 B → 0 B |
-| `CalculateCheckDigit` | 16 digits | 188 ns | 17 ns | 464 B → 0 B |
-| `CalculateCheckDigit` | 16 digits with spaces | 226 ns | 22 ns | 528 B → 0 B |
-| `CalculateCheckDigit` | 28 digits | 342 ns | 35 ns | 776 B → 0 B |
+| `IsValid` | 16 digits | 121 ns | 14 ns | 384 B → 0 B |
+| `IsValid` | 16 digits with spaces | 158 ns | 15 ns | 440 B → 0 B |
+| `IsValid` | 28 digits | 212 ns | 24 ns | 672 B → 0 B |
+| `CalculateCheckDigit` | 16 digits | 139 ns | 15 ns | 464 B → 0 B |
+| `CalculateCheckDigit` | 16 digits with spaces | 180 ns | 16 ns | 528 B → 0 B |
+| `CalculateCheckDigit` | 28 digits | 245 ns | 28 ns | 776 B → 0 B |
 
 <sub>BenchmarkDotNet 0.15.8, .NET 10.0.9, AMD Ryzen 5 5600, Windows 11. Times vary between machines.</sub>
 
@@ -102,7 +102,9 @@ Replacing the `byte[]` methods, keeping the 2.x behaviour of skipping the value 
 // 2.x
 bool isValid = Luhn.IsValid(digits);
 byte checkDigit = Luhn.GetCheckDigit(digits);
+```
 
+```csharp
 // 3.0 (requires "using System.Linq;")
 string number = string.Concat(digits.Where(d => d != 255));
 bool isValid = Luhn.IsValid(number);

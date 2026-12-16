@@ -104,6 +104,23 @@ namespace LuhnNet.Test
             Assert.That(Luhn.IsValid(number), Is.EqualTo(length % 10 == 0));
         }
 
+#if NET
+        // The sum of this input exceeds int.MaxValue. It takes about 477 MB, hence the 64-bit requirement.
+        [Test]
+        [Category("LargeInput")]
+        public void NumberAboveInt32SumLimit_DoesNotOverflow()
+        {
+            Assume.That(Environment.Is64BitProcess, Is.True);
+
+            var number = new string('9', 238_609_300);
+
+            Assert.That(Luhn.IsValid(number), Is.True);
+            Assert.That(Luhn.CalculateCheckDigit(number), Is.Zero);
+            Assert.That(Luhn.TryCalculateCheckDigit(number, out var checkDigit), Is.True);
+            Assert.That(checkDigit, Is.Zero);
+        }
+#endif
+
         [Test]
         public void CalculatedCheckDigit_AlwaysProducesValidNumber()
         {
@@ -127,13 +144,38 @@ namespace LuhnNet.Test
 
             for (var i = 0; i < 20_000; i++)
             {
-                // 2.0.0 is only correct up to 28 digits; CalculateCheckDigit appends one, hence 27.
-                var number = "1" + RandomText(random, "0123456789 ", random.Next(0, 27));
+                // 2.0.0 sums in a byte. Up to 28 digits the sum is at most 252, so it cannot overflow.
+                var number = "1" + RandomText(random, "0123456789 ", random.Next(0, 28));
 
                 Assert.That(Luhn.IsValid(number), Is.EqualTo(LegacyLuhn.IsValid(number)), number);
                 Assert.That(Luhn.CalculateCheckDigit(number),
                     Is.EqualTo(LegacyLuhn.CalculateCheckDigit(number)), number);
             }
+        }
+
+        [Test]
+        public void Version2OverflowBoundary()
+        {
+            var largestSafe = new string('9', 28); // Sum 252.
+            var overflowing = new string('9', 29); // Sum 261, which 2.0.0 truncates to 5.
+
+            Assert.That(Luhn.IsValid(largestSafe), Is.EqualTo(LegacyLuhn.IsValid(largestSafe)));
+            Assert.That(Luhn.CalculateCheckDigit(largestSafe),
+                Is.EqualTo(LegacyLuhn.CalculateCheckDigit(largestSafe)));
+
+            Assert.That(Luhn.IsValid(overflowing), Is.False);
+            Assert.That(Luhn.CalculateCheckDigit(overflowing), Is.EqualTo(9));
+            Assert.That(LegacyLuhn.IsValid(overflowing), Is.False);
+            Assert.That(LegacyLuhn.CalculateCheckDigit(overflowing), Is.EqualTo(5));
+        }
+
+        [Test]
+        public void ZeroOnlyNumber_WithCheckDigit_IsStillInvalid()
+        {
+            var checkDigit = Luhn.CalculateCheckDigit("0");
+
+            Assert.That(checkDigit, Is.Zero);
+            Assert.That(Luhn.IsValid("0" + checkDigit), Is.False);
         }
 
         [Test]

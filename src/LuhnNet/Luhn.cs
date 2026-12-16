@@ -35,8 +35,13 @@ namespace LuhnNet
         }
 
         /// <summary>
-        /// Calculates the check digit that, appended to the number, makes it valid according to the Luhn algorithm.
+        /// Calculates the check digit that, appended to the number, makes it valid according to the Luhn algorithm,
+        /// unless the number contains only zeros.
         /// </summary>
+        /// <remarks>
+        /// For a number made only of zeros the check digit is 0, but the resulting number is still invalid,
+        /// because <see cref="IsValid(string)"/> rejects numbers made only of zeros.
+        /// </remarks>
         /// <param name="number">Number without its check digit.</param>
         /// <returns>The check digit, from 0 to 9.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="number"/> is <see langword="null"/>.</exception>
@@ -52,6 +57,10 @@ namespace LuhnNet
         /// <summary>
         /// Tries to calculate the check digit of a number. This method does not throw.
         /// </summary>
+        /// <remarks>
+        /// For a number made only of zeros the check digit is 0, but the resulting number is still invalid,
+        /// because <see cref="IsValid(string)"/> rejects numbers made only of zeros.
+        /// </remarks>
         /// <param name="number">Number without its check digit.</param>
         /// <param name="checkDigit">The check digit, or 0 when the method returns <see langword="false"/>.</param>
         /// <returns>
@@ -114,7 +123,7 @@ namespace LuhnNet
             return success;
         }
 
-        private static byte ToCheckDigit(int sum) => (byte)((10 - sum % 10) % 10);
+        private static byte ToCheckDigit(long sum) => (byte)((10 - sum % 10) % 10);
 
         /// <summary>
         /// Computes the Luhn sum in a single right-to-left pass, without allocating.
@@ -123,9 +132,10 @@ namespace LuhnNet
         /// <see langword="false"/> when the input has no digits (<paramref name="invalidIndex"/> is -1)
         /// or has an invalid character (<paramref name="invalidIndex"/> is its position).
         /// </returns>
-        private static bool TrySum(Chars number, bool doubleNext, out int sum, out int invalidIndex)
+        private static bool TrySum(Chars number, bool doubleNext, out long sum, out int invalidIndex)
         {
-            var total = 0;
+            // A long, because an int overflows beyond about 238 million digits.
+            var total = 0L;
             var hasDigit = false;
 
             for (var i = number.Length - 1; i >= 0; i--)
