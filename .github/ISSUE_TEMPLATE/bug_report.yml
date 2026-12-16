@@ -1,0 +1,31 @@
+name: Bug report
+description: Something does not work as documented.
+labels: [ bug ]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: LuhnNet version
+      placeholder: 3.0.0
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: .NET runtime
+      placeholder: .NET 10 / .NET Framework 4.8
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Code to reproduce
+      render: csharp
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual result
+    validations:
+      required: true

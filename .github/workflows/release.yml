@@ -9,6 +9,8 @@ jobs:
   publish:
     # Windows so that the .NET Framework tests also run before publishing.
     runs-on: windows-latest
+    # Only v* tags may deploy to this environment.
+    environment: release
 
     permissions:
       contents: read
