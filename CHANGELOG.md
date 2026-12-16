@@ -2,6 +2,8 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows [Semantic Versioning](https://semver.org/).
 
+Each version section becomes the notes of its GitHub release, so use absolute links.
+
 ## [3.0.1] - 2026-12-16
 
 No code changes.
@@ -12,7 +14,7 @@ No code changes.
 
 ## [3.0.0] - 2026-12-16
 
-See the [migration guide](README.md#migrating-from-2x-to-30).
+See the [migration guide](https://github.com/marcosgiurni/LuhnNet/blob/master/README.md#migrating-from-2x-to-30).
 
 ### Added
 - `TryCalculateCheckDigit`, which never throws.
